@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import '../models/quiz_model.dart';
 
-// All possible states of audio playback
 enum AudioState { idle, loading, playing, done, error }
-
-// All possible states of the quiz
 enum QuizState { hidden, visible, wrong, correct }
 
 class StoryProvider extends ChangeNotifier {
@@ -15,13 +12,12 @@ class StoryProvider extends ChangeNotifier {
   QuizState quizState = QuizState.hidden;
   String? selectedAnswer;
   bool buddyHappy = false;
+  bool _hasStarted = false; // NEW: tracks if user tapped button
 
-  // The story text to narrate
   final String storyText =
       "Once upon a time, a clever little robot named Pip "
       "lost his shiny blue gear in the Whispering Woods...";
 
-  // Quiz loaded from JSON — data-driven, not hardcoded
   final QuizQuestion quiz = QuizQuestion.fromJson({
     "question": "What colour was Pip the Robot's lost gear?",
     "options": ["Red", "Green", "Blue", "Yellow"],
@@ -38,30 +34,31 @@ class StoryProvider extends ChangeNotifier {
     await _tts.setPitch(1.1);
     await _tts.setVolume(1.0);
 
-    // When audio finishes → show quiz
     _tts.setCompletionHandler(() {
-      audioState = AudioState.done;
-      quizState = QuizState.visible;
-      notifyListeners();
+      // Only show quiz if user actually started the story
+      if (_hasStarted) {
+        audioState = AudioState.done;
+        quizState = QuizState.visible;
+        notifyListeners();
+      }
     });
 
-    // Handle TTS errors gracefully
     _tts.setErrorHandler((message) {
       audioState = AudioState.error;
       notifyListeners();
     });
   }
 
-  // Called when user taps "Read Me a Story"
   Future<void> playStory() async {
     try {
+      _hasStarted = true; // Mark that user tapped button
       audioState = AudioState.loading;
       quizState = QuizState.hidden;
       selectedAnswer = null;
       buddyHappy = false;
       notifyListeners();
 
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 800));
       audioState = AudioState.playing;
       notifyListeners();
 
@@ -72,7 +69,6 @@ class StoryProvider extends ChangeNotifier {
     }
   }
 
-  // Called when user selects a quiz answer
   void selectAnswer(String answer) {
     if (quizState == QuizState.correct) return;
 
@@ -83,18 +79,21 @@ class StoryProvider extends ChangeNotifier {
       buddyHappy = true;
     } else {
       quizState = QuizState.wrong;
-      // Reset back to visible after shake animation
       Future.delayed(const Duration(milliseconds: 600), () {
         quizState = QuizState.visible;
+        selectedAnswer = null; // Reset selection after wrong answer
         notifyListeners();
       });
     }
     notifyListeners();
   }
 
-  // Retry if TTS fails
   void retry() {
+    _hasStarted = false;
     audioState = AudioState.idle;
+    quizState = QuizState.hidden;
+    selectedAnswer = null;
+    buddyHappy = false;
     notifyListeners();
   }
 
