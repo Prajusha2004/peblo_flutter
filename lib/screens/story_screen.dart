@@ -1,0 +1,198 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:confetti/confetti.dart';
+import '../providers/story_provider.dart';
+import '../widgets/buddy_widget.dart';
+import '../widgets/story_card.dart';
+import '../widgets/quiz_card.dart';
+
+class StoryScreen extends StatefulWidget {
+  const StoryScreen({super.key});
+
+  @override
+  State<StoryScreen> createState() => _StoryScreenState();
+}
+
+class _StoryScreenState extends State<StoryScreen> {
+  late ConfettiController _confettiController;
+
+  @override
+  void initState() {
+    super.initState();
+    _confettiController =
+        ConfettiController(duration: const Duration(seconds: 3));
+  }
+
+  @override
+  void dispose() {
+    _confettiController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<StoryProvider>(
+      builder: (context, provider, _) {
+        // Trigger confetti on correct answer
+        if (provider.quizState == QuizState.correct) {
+          _confettiController.play();
+        }
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFFFF8F0),
+          body: Stack(
+            children: [
+              // Main content
+              SafeArea(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 10),
+
+                      // Title
+                      const Text(
+                        "📖 Story Buddy",
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF6C63FF),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Buddy character
+                      BuddyWidget(isHappy: provider.buddyHappy),
+                      const SizedBox(height: 20),
+
+                      // Story card
+                      StoryCard(storyText: provider.storyText),
+                      const SizedBox(height: 24),
+
+                      // Read Me a Story button or status
+                      _buildAudioSection(provider),
+                      const SizedBox(height: 24),
+
+                      // Quiz — slides in after audio ends
+                      if (provider.quizState != QuizState.hidden)
+                        QuizCard(
+                          quiz: provider.quiz,
+                          quizState: provider.quizState,
+                          selectedAnswer: provider.selectedAnswer,
+                          onAnswerSelected: provider.selectAnswer,
+                        ),
+
+                      const SizedBox(height: 40),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Confetti overlay at top center
+              Align(
+                alignment: Alignment.topCenter,
+                child: ConfettiWidget(
+                  confettiController: _confettiController,
+                  blastDirectionality: BlastDirectionality.explosive,
+                  colors: const [
+                    Color(0xFF6C63FF),
+                    Color(0xFFFF6584),
+                    Color(0xFF43D98C),
+                    Color(0xFFFFD166),
+                  ],
+                  numberOfParticles: 30,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAudioSection(StoryProvider provider) {
+    switch (provider.audioState) {
+      case AudioState.idle:
+        return _buildReadButton(provider);
+
+      case AudioState.loading:
+        return const Column(
+          children: [
+            CircularProgressIndicator(color: Color(0xFF6C63FF)),
+            SizedBox(height: 8),
+            Text(
+              "Getting the story ready... ✨",
+              style: TextStyle(color: Color(0xFF6C63FF)),
+            ),
+          ],
+        );
+
+      case AudioState.playing:
+        return const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.volume_up, color: Color(0xFF6C63FF), size: 28),
+            SizedBox(width: 8),
+            Text(
+              "Reading story...",
+              style: TextStyle(
+                fontSize: 16,
+                color: Color(0xFF6C63FF),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        );
+
+      case AudioState.done:
+        return const Text(
+          "🌟 Great listening! Now answer the question!",
+          style: TextStyle(
+            fontSize: 15,
+            color: Color(0xFF43D98C),
+            fontWeight: FontWeight.bold,
+          ),
+        );
+
+      case AudioState.error:
+        return Column(
+          children: [
+            const Text(
+              "😔 Oops! Something went wrong.",
+              style: TextStyle(color: Colors.red, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              onPressed: provider.retry,
+              icon: const Icon(Icons.refresh),
+              label: const Text("Try Again"),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF6584),
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        );
+    }
+  }
+
+  Widget _buildReadButton(StoryProvider provider) {
+    return ElevatedButton.icon(
+      onPressed: provider.playStory,
+      icon: const Icon(Icons.auto_stories, size: 24),
+      label: const Text(
+        "Read Me a Story!",
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF6C63FF),
+        foregroundColor: Colors.white,
+        padding:
+            const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(30)),
+        elevation: 6,
+      ),
+    );
+  }
+}
